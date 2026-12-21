@@ -21,7 +21,7 @@ the user may see and change.
 
 ```sh
 npm ci
-cp .env.example .env
+cp .env.example .env   # then point PDC_API_BASE_URL at a PDC service
 npm start              # serves MCP at http://127.0.0.1:3002/mcp
 ```
 
@@ -32,6 +32,7 @@ invalid, and names each variable at fault.
 
 | Variable            | Purpose                                        | Example (`.env.example`)    |
 | ------------------- | ---------------------------------------------- | --------------------------- |
+| `PDC_API_BASE_URL`  | Base URL of the PDC service API                | `http://localhost:3001`     |
 | `HOST`, `PORT`      | Where this server listens                      | `127.0.0.1`, `3002`         |
 | `ALLOWED_HOSTNAMES` | Comma-separated hostnames accepted in requests | `localhost,127.0.0.1,[::1]` |
 | `LOG_LEVEL`         | Minimum level for structured (JSON) logs       | `info`                      |

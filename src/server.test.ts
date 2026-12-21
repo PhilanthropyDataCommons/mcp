@@ -5,7 +5,7 @@ import {
 } from '@modelcontextprotocol/client';
 import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { pino } from 'pino';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 import { modules } from './modules/index.ts';
 import { createHttpServer, MCP_PATH } from './server.ts';
@@ -13,24 +13,43 @@ import type { Logger } from './logger.ts';
 
 const logEntrySchema = z.object({ msg: z.string() }).loose();
 
+const baseField = (
+	shortCode: string,
+	sensitivityClassification = 'public',
+): Record<string, unknown> => ({
+	shortCode,
+	label: `Label ${shortCode}`,
+	description: `Description ${shortCode}`,
+	dataType: 'string',
+	category: 'organization',
+	valueRelevanceHours: null,
+	sensitivityClassification,
+	localizations: {},
+	createdAt: '2026-01-01T00:00:00.000Z',
+});
+
 interface TestServerOptions {
 	allowedHostnames?: string[];
 	logger?: Logger;
+	fakePdc?: typeof fetch;
 }
 
 const startServer = async ({
 	allowedHostnames = ['127.0.0.1'],
 	logger = pino({ level: 'silent' }),
+	fakePdc = vi.fn<typeof fetch>(),
 }: TestServerOptions = {}): Promise<URL> => {
 	const server = createHttpServer({
 		config: {
 			host: '127.0.0.1',
 			port: 0,
+			pdcApiBaseUrl: new URL('http://pdc.test'),
 			allowedHostnames,
 			logLevel: 'silent',
 		},
 		logger,
 		modules,
+		fetch: fakePdc,
 	});
 	server.listen(0, '127.0.0.1');
 	await once(server, 'listening');
@@ -109,6 +128,97 @@ describe.each(['auto', 'legacy'] as const)('MCP server (%s client)', (mode) => {
 		]);
 	});
 });
+
+describe.each(['auto', 'legacy'] as const)(
+	'Base fields tool (%s client)',
+	(mode) => {
+		it('returns a summary page of base fields, without forbidden ones', async () => {
+			const fakePdc = vi.fn<typeof fetch>().mockResolvedValue(
+				Response.json({
+					entries: [baseField('a'), baseField('b', 'forbidden')],
+					total: 30,
+				}),
+			);
+			const client = await connect(await startServer({ fakePdc }), mode);
+
+			const result = await client.callTool({
+				name: 'pdc_list_base_fields',
+				arguments: { limit: 10 },
+			});
+
+			expect(result.structuredContent).toMatchObject({
+				total: 30,
+				baseFields: [
+					{
+						shortCode: 'a',
+						label: 'Label a',
+						description: 'Description a',
+						dataType: 'string',
+						category: 'organization',
+						sensitivityClassification: 'public',
+					},
+				],
+			});
+			expect(result.structuredContent).not.toHaveProperty(
+				'baseFields.0.createdAt',
+			);
+			expect(result.structuredContent).toHaveProperty(
+				'nextCursor',
+				expect.any(String),
+			);
+			const [url, init] = fakePdc.mock.calls[0] ?? [];
+			expect(url).toEqual(
+				new URL('http://pdc.test/baseFields?_page=1&_count=10'),
+			);
+			expect(init?.headers).toMatchObject({
+				'X-Request-Id': 'test-correlation',
+			});
+		});
+
+		it('returns full records on request', async () => {
+			const fakePdc = vi
+				.fn<typeof fetch>()
+				.mockResolvedValue(
+					Response.json({ entries: [baseField('a')], total: 1 }),
+				);
+			const client = await connect(await startServer({ fakePdc }), mode);
+
+			const result = await client.callTool({
+				name: 'pdc_list_base_fields',
+				arguments: { detail: 'full' },
+			});
+
+			expect(result.structuredContent).toEqual({
+				total: 1,
+				baseFields: [baseField('a')],
+			});
+		});
+
+		it('turns API failures into tool errors', async () => {
+			const fakePdc = vi
+				.fn<typeof fetch>()
+				.mockResolvedValue(
+					new Response(null, { status: HTTP_STATUS.CLIENT_ERROR.FORBIDDEN }),
+				);
+			const client = await connect(await startServer({ fakePdc }), mode);
+
+			const result = await client.callTool({
+				name: 'pdc_list_base_fields',
+				arguments: {},
+			});
+
+			expect(result).toMatchObject({
+				isError: true,
+				content: [
+					{
+						type: 'text',
+						text: 'You do not have access to the requested PDC data.',
+					},
+				],
+			});
+		});
+	},
+);
 
 describe('HTTP server', () => {
 	it('answers other paths with 404', async () => {
