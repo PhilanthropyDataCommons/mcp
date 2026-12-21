@@ -12,6 +12,9 @@ const splitList = (value: string): string[] =>
 		.filter((item) => item !== '');
 
 const environmentSchema = z.object({
+	PDC_API_BASE_URL: z
+		.url({ protocol: /^https?$/v })
+		.transform((url) => new URL(url)),
 	HOST: z.string(),
 	PORT: z
 		.string()
@@ -30,13 +33,20 @@ const environmentSchema = z.object({
 interface Config {
 	host: string;
 	port: number;
+	pdcApiBaseUrl: URL;
 	allowedHostnames: string[];
 	logLevel: string;
 }
 
 const loadConfig = (): Config => {
 	const result = environmentSchema.safeParse(
-		requireEnv('HOST', 'PORT', 'ALLOWED_HOSTNAMES', 'LOG_LEVEL'),
+		requireEnv(
+			'PDC_API_BASE_URL',
+			'HOST',
+			'PORT',
+			'ALLOWED_HOSTNAMES',
+			'LOG_LEVEL',
+		),
 	);
 	if (!result.success) {
 		throw new Error(
@@ -44,11 +54,12 @@ const loadConfig = (): Config => {
 		);
 	}
 	const {
-		data: { HOST, PORT, ALLOWED_HOSTNAMES, LOG_LEVEL },
+		data: { PDC_API_BASE_URL, HOST, PORT, ALLOWED_HOSTNAMES, LOG_LEVEL },
 	} = result;
 	return {
 		host: HOST,
 		port: PORT,
+		pdcApiBaseUrl: PDC_API_BASE_URL,
 		allowedHostnames: ALLOWED_HOSTNAMES,
 		logLevel: LOG_LEVEL,
 	};
