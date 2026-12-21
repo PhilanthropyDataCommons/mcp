@@ -7,59 +7,52 @@ import {
 } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { HTTP_STATUS } from '@pdc/http-status-codes';
-import { z } from 'zod';
+import { registerModules } from './core/registerModules.ts';
 import {
 	CORRELATION_ID_HEADER,
+	getCorrelationId,
 	resolveCorrelationId,
+	runWithCorrelationId,
 } from './correlationId.ts';
 import type { Config } from './config.ts';
 import type { Logger } from './logger.ts';
+import type { PdcModule } from './modules/types.ts';
+import type { McpServerFactory } from '@modelcontextprotocol/server';
 import type { Server } from 'node:http';
 
 const SERVER_NAME = 'pdc-mcp';
 const SERVER_VERSION = '0.0.0';
 const MCP_PATH = '/mcp';
 
-const createMcpServer = (): McpServer => {
-	const server = new McpServer({
-		name: SERVER_NAME,
-		version: SERVER_VERSION,
-	});
-	server.registerTool(
-		'pdc_check_health',
-		{
-			title: 'Check server health',
-			description:
-				'Confirm that the PDC MCP server is up and answering tool calls.',
-			outputSchema: z.object({ status: z.literal('ok') }),
-			annotations: {
-				readOnlyHint: true,
-				idempotentHint: true,
-				openWorldHint: false,
-			},
-		},
-		() => {
-			const output = { status: 'ok' as const };
-			return {
-				content: [{ type: 'text', text: JSON.stringify(output) }],
-				structuredContent: output,
-			};
-		},
-	);
-	return server;
-};
-
 interface ServerDependencies {
 	config: Config;
 	logger: Logger;
+	modules: readonly PdcModule[];
 }
 
-const createHttpServer = ({ config, logger }: ServerDependencies): Server => {
+const createMcpServerFactory =
+	({ logger, modules }: ServerDependencies): McpServerFactory =>
+	() => {
+		const server = new McpServer({
+			name: SERVER_NAME,
+			version: SERVER_VERSION,
+		});
+		registerModules(server, modules, {
+			logger: logger.child({ correlationId: getCorrelationId() }),
+		});
+		return server;
+	};
+
+const createHttpServer = (dependencies: ServerDependencies): Server => {
+	const { config, logger } = dependencies;
 	const handleMcpRequest = toNodeHandler(
-		createMcpHandler(createMcpServer, {
+		createMcpHandler(createMcpServerFactory(dependencies), {
 			logger,
 			onerror: (error) => {
-				logger.error({ err: error }, 'MCP request error');
+				logger.error(
+					{ err: error, correlationId: getCorrelationId() },
+					'MCP request error',
+				);
 			},
 		}),
 	);
@@ -93,7 +86,9 @@ const createHttpServer = ({ config, logger }: ServerDependencies): Server => {
 		if (!validateHost(req, res) || !validateOrigin(req, res)) {
 			return;
 		}
-		void handleMcpRequest(req, res);
+		void runWithCorrelationId(correlationId, async () => {
+			await handleMcpRequest(req, res);
+		});
 	});
 };
 

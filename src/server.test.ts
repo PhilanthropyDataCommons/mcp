@@ -6,9 +6,22 @@ import {
 import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { pino } from 'pino';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { z } from 'zod';
+import { modules } from './modules/index.ts';
 import { createHttpServer, MCP_PATH } from './server.ts';
+import type { Logger } from './logger.ts';
 
-const startServer = async (allowedHostnames = ['127.0.0.1']): Promise<URL> => {
+const logEntrySchema = z.object({ msg: z.string() }).loose();
+
+interface TestServerOptions {
+	allowedHostnames?: string[];
+	logger?: Logger;
+}
+
+const startServer = async ({
+	allowedHostnames = ['127.0.0.1'],
+	logger = pino({ level: 'silent' }),
+}: TestServerOptions = {}): Promise<URL> => {
 	const server = createHttpServer({
 		config: {
 			host: '127.0.0.1',
@@ -16,7 +29,8 @@ const startServer = async (allowedHostnames = ['127.0.0.1']): Promise<URL> => {
 			allowedHostnames,
 			logLevel: 'silent',
 		},
-		logger: pino({ level: 'silent' }),
+		logger,
+		modules,
 	});
 	server.listen(0, '127.0.0.1');
 	await once(server, 'listening');
@@ -39,7 +53,9 @@ const connect = async (
 		{ versionNegotiation: { mode } },
 	);
 	await client.connect(
-		new StreamableHTTPClientTransport(new URL(MCP_PATH, baseUrl)),
+		new StreamableHTTPClientTransport(new URL(MCP_PATH, baseUrl), {
+			requestInit: { headers: { 'X-Request-Id': 'test-correlation' } },
+		}),
 	);
 	onTestFinished(async () => {
 		await client.close();
@@ -66,6 +82,32 @@ describe.each(['auto', 'legacy'] as const)('MCP server (%s client)', (mode) => {
 
 		expect(result.structuredContent).toEqual({ status: 'ok' });
 	});
+
+	it('logs each tool call with its correlation ID', async () => {
+		const lines: string[] = [];
+		const logger = pino(
+			{ level: 'info' },
+			{
+				write: (line: string) => {
+					lines.push(line);
+				},
+			},
+		);
+		const client = await connect(await startServer({ logger }), mode);
+
+		await client.callTool({ name: 'pdc_check_health', arguments: {} });
+
+		const toolCallLogs = lines
+			.map((line) => logEntrySchema.parse(JSON.parse(line)))
+			.filter(({ msg }) => msg === 'Tool call');
+		expect(toolCallLogs).toEqual([
+			expect.objectContaining({
+				correlationId: 'test-correlation',
+				tool: 'pdc_check_health',
+				outcome: 'success',
+			}),
+		]);
+	});
 });
 
 describe('HTTP server', () => {
@@ -78,7 +120,7 @@ describe('HTTP server', () => {
 	});
 
 	it('rejects requests for a host that is not allowed', async () => {
-		const baseUrl = await startServer(['localhost']);
+		const baseUrl = await startServer({ allowedHostnames: ['localhost'] });
 
 		const response = await fetch(new URL(MCP_PATH, baseUrl), {
 			method: 'POST',

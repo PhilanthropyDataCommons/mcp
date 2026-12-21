@@ -9,12 +9,15 @@ module rather than restructuring the server.
 1. Confirm the PDC service supports the capability. If it does not, file a
    service issue first.
 2. Choose the MCP primitive (below).
-3. For reads, add `list`, `search` or `get` tools with output schemas and
+3. Pick the module it belongs in, or create one with the standard manifest
+   and add it to `src/modules/index.ts`.
+4. For reads, add `list`, `search` or `get` tools with output schemas and
    summary shaping.
-4. For writes, add a `prepare` and `submit` pair, so a person confirms every
+5. For writes, add a `prepare` and `submit` pair, so a person confirms every
    change before it is made.
-5. Add or update the related skill in the PDC service.
-6. Add contract tests against a service instance.
+6. Gate it with `requiredScopes` and `requiresService`.
+7. Add or update the related skill in the PDC service.
+8. Add contract tests against a service instance.
 
 ## Choosing a primitive
 
@@ -37,6 +40,51 @@ module rather than restructuring the server.
 
 Do not make core behaviour depend on optional or experimental MCP extensions;
 adopt them additively as clients support them.
+
+## Where code goes
+
+```
+src/
+  index.ts             # entry point
+  config.ts            # environment variables
+  server.ts            # HTTP server and per-request MCP server assembly
+  correlationId.ts     # request correlation IDs
+  logger.ts            # structured logging
+  core/
+    defineTool.ts      # tool registration, result formatting, call logging
+    toolResults.ts     # tool results
+    registerModules.ts
+  modules/
+    index.ts           # the modules this server offers
+    types.ts           # the module manifest
+    <domain>/          # one PDC domain, e.g. health
+```
+
+## The module manifest
+
+Each module exports a manifest from `modules/<domain>/index.ts`, and
+`modules/index.ts` lists it:
+
+```ts
+const healthModule: PdcModule = {
+	name: 'health',
+	requiredScopes: [],
+	tools: [checkHealth],
+	resources: [],
+	prompts: [],
+	skills: [],
+};
+```
+
+- `requiredScopes` decides which callers see the module's tools.
+- `requiresService` (optional) keeps a module hidden until the service supports
+  it, so this server can ship ahead of or behind the service.
+- `skills` links tools to the service-hosted skills that explain them, for use
+  in descriptions and docs.
+
+Build each tool with `defineTool`. It takes zod input and output schemas and a
+handler that returns plain data, and it formats results and logs each call.
+`checkHealth` in `modules/health/` is a small working example.
 
 ## Tool conventions
 

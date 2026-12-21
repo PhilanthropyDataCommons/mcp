@@ -32,13 +32,18 @@ request gets a fresh MCP server from one factory, which serves both
 2026-07-28 and 2025-era clients. Requests for a host or origin the server
 does not answer for are rejected.
 
+Each request's server registers the tools, resources and prompts of every
+module. See [Adding a module](ADDING_A_MODULE.md).
+
 ## Observability
 
 - The server writes structured JSON logs, one line per HTTP request with its
   method, path, status and duration.
 - Each request has a correlation ID. The server reuses the caller's
   `X-Request-Id` header when it is safe to, otherwise it generates one. It
-  echoes the ID in the response and includes it in the request's log line.
+  echoes the ID in the response and includes it in every log line for the
+  request.
+- Each tool call logs the tool's name, outcome and duration.
 
 ## Responsibilities
 
