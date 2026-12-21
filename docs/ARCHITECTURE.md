@@ -1,0 +1,51 @@
+# Architecture
+
+How the PDC MCP server is designed and why. Read this before making changes
+that cut across modules.
+
+## Principles
+
+1. **The service is the authority; the MCP server is an adapter.** Permissions,
+   validation and data-sharing rules are enforced by the PDC service. This
+   server never grants anything the user's own API access would not. Any rule
+   that matters for data safety lives in the service, not in a tool
+   description or skill.
+2. **Model-facing, not endpoint-facing.** Tools are shaped around what a model
+   needs to do a task well (small, well described, concise output), not a 1:1
+   mirror of the OpenAPI spec. Start close to the API and compose only where it
+   clearly saves calls or context.
+3. **Read first, writes behind a confirm step.** Every write follows prepare →
+   confirm → commit, with a human able to see and refuse it.
+4. **Stateless.** No in-memory sessions. Multi-step flows use opaque,
+   server-minted handles bound to the caller.
+5. **One knowledge source.** Skills and reference docs live in the PDC service
+   (served at `/.well-known/agent-skills`) and are surfaced, not copied, by
+   this server.
+6. **Extend by module.** New service capabilities arrive as new domain modules
+   with a fixed shape, so growth does not require restructuring. See
+   [Adding a module](ADDING_A_MODULE.md).
+
+## Responsibilities
+
+The PDC service decides:
+
+- **Access to records.** Whether a user may read or change a record.
+- **Data validation.** This server may check input to give better errors, but
+  the service's validation is authoritative.
+- **Consent and data use agreements.** A check here may warn about them, but
+  anything that blocks a write must be backed by a matching rule in the
+  service.
+
+This server is responsible for:
+
+- **Acting only as the user.** It holds no credentials of its own that reach
+  PDC data.
+- **Human confirmation.** A person sees and approves every write before it is
+  made.
+- **What reaches a model.** It never returns base fields classified
+  `forbidden`, and it tags `restricted` values so skills and clients can
+  handle them.
+
+Tool descriptions and skills guide a model; they are not a security boundary.
+Nothing that matters for data safety relies on a model following
+instructions.

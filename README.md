@@ -1,3 +1,27 @@
 # mcp
 
 An MCP server for the Philanthropy Data Commons
+
+This server lets AI clients that speak the [Model Context Protocol] (MCP), such
+as Claude, work with the [PDC service] on behalf of a user. It is an adapter: every request
+it makes to the PDC API is made as that user, and the PDC service decides what
+the user may see and change.
+
+[Model Context Protocol]: https://modelcontextprotocol.io
+[PDC service]: https://github.com/PhilanthropyDataCommons/service
+
+## Documentation
+
+| If you want to…                            | Read                                       |
+| ------------------------------------------ | ------------------------------------------ |
+| Understand the approach and its principles | [Architecture](docs/ARCHITECTURE.md)       |
+| Expose a new PDC capability                | [Adding a module](docs/ADDING_A_MODULE.md) |
+
+## Development
+
+```sh
+npm ci
+npm run build
+npm test
+npm run lint
+```
