@@ -21,7 +21,16 @@ the user may see and change.
 
 ```sh
 npm ci
+cp .env.example .env
 npm start              # serves MCP at http://127.0.0.1:3002/mcp
 ```
 
 Run `npm test` and `npm run lint` before opening a pull request.
+
+Every variable is required. The server refuses to start if any is missing or
+invalid, and names each variable at fault.
+
+| Variable            | Purpose                                        | Example (`.env.example`)    |
+| ------------------- | ---------------------------------------------- | --------------------------- |
+| `HOST`, `PORT`      | Where this server listens                      | `127.0.0.1`, `3002`         |
+| `ALLOWED_HOSTNAMES` | Comma-separated hostnames accepted in requests | `localhost,127.0.0.1,[::1]` |

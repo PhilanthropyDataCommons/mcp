@@ -1,6 +1,6 @@
+import { loadConfig } from './config.ts';
 import { createHttpServer } from './server.ts';
 
-const HOST = '127.0.0.1';
-const PORT = 3002;
+const config = loadConfig();
 
-createHttpServer().listen(PORT, HOST);
+createHttpServer({ config }).listen(config.port, config.host);

@@ -1,12 +1,13 @@
 import { createServer } from 'node:http';
 import {
-	localhostHostValidation,
-	localhostOriginValidation,
+	hostHeaderValidation,
+	originValidation,
 	toNodeHandler,
 } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { z } from 'zod';
+import type { Config } from './config.ts';
 import type { Server } from 'node:http';
 
 const SERVER_NAME = 'pdc-mcp';
@@ -42,10 +43,14 @@ const createMcpServer = (): McpServer => {
 	return server;
 };
 
-const createHttpServer = (): Server => {
+interface ServerDependencies {
+	config: Config;
+}
+
+const createHttpServer = ({ config }: ServerDependencies): Server => {
 	const handleMcpRequest = toNodeHandler(createMcpHandler(createMcpServer));
-	const validateHost = localhostHostValidation();
-	const validateOrigin = localhostOriginValidation();
+	const validateHost = hostHeaderValidation(config.allowedHostnames);
+	const validateOrigin = originValidation(config.allowedHostnames);
 
 	return createServer((req, res) => {
 		const { pathname } = new URL(req.url ?? '/', 'http://localhost');

@@ -7,8 +7,10 @@ import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { createHttpServer, MCP_PATH } from './server.ts';
 
-const startServer = async (): Promise<URL> => {
-	const server = createHttpServer();
+const startServer = async (allowedHostnames = ['127.0.0.1']): Promise<URL> => {
+	const server = createHttpServer({
+		config: { host: '127.0.0.1', port: 0, allowedHostnames },
+	});
 	server.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	onTestFinished(async () => {
@@ -66,5 +68,17 @@ describe('HTTP server', () => {
 		const response = await fetch(new URL('/other', baseUrl));
 
 		expect(response.status).toBe(HTTP_STATUS.CLIENT_ERROR.NOT_FOUND);
+	});
+
+	it('rejects requests for a host that is not allowed', async () => {
+		const baseUrl = await startServer(['localhost']);
+
+		const response = await fetch(new URL(MCP_PATH, baseUrl), {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}',
+		});
+
+		expect(response.status).toBe(HTTP_STATUS.CLIENT_ERROR.FORBIDDEN);
 	});
 });
