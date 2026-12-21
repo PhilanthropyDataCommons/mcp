@@ -32,6 +32,11 @@ request gets a fresh MCP server from one factory, which serves both
 2026-07-28 and 2025-era clients. Requests for a host or origin the server
 does not answer for are rejected.
 
+## Observability
+
+- The server writes structured JSON logs, one line per HTTP request with its
+  method, path, status and duration.
+
 ## Responsibilities
 
 The PDC service decides:

@@ -4,12 +4,19 @@ import {
 	StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client';
 import { HTTP_STATUS } from '@pdc/http-status-codes';
+import { pino } from 'pino';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { createHttpServer, MCP_PATH } from './server.ts';
 
 const startServer = async (allowedHostnames = ['127.0.0.1']): Promise<URL> => {
 	const server = createHttpServer({
-		config: { host: '127.0.0.1', port: 0, allowedHostnames },
+		config: {
+			host: '127.0.0.1',
+			port: 0,
+			allowedHostnames,
+			logLevel: 'silent',
+		},
+		logger: pino({ level: 'silent' }),
 	});
 	server.listen(0, '127.0.0.1');
 	await once(server, 'listening');

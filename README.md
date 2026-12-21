@@ -34,3 +34,4 @@ invalid, and names each variable at fault.
 | ------------------- | ---------------------------------------------- | --------------------------- |
 | `HOST`, `PORT`      | Where this server listens                      | `127.0.0.1`, `3002`         |
 | `ALLOWED_HOSTNAMES` | Comma-separated hostnames accepted in requests | `localhost,127.0.0.1,[::1]` |
+| `LOG_LEVEL`         | Minimum level for structured (JSON) logs       | `info`                      |

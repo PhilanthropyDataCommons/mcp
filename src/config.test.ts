@@ -13,6 +13,7 @@ describe('loadConfig', () => {
 			HOST: '0.0.0.0',
 			PORT: '8080',
 			ALLOWED_HOSTNAMES: 'mcp.example.org, localhost ,',
+			LOG_LEVEL: 'debug',
 		});
 	});
 
@@ -25,13 +26,14 @@ describe('loadConfig', () => {
 			host: '0.0.0.0',
 			port: 8080,
 			allowedHostnames: ['mcp.example.org', 'localhost'],
+			logLevel: 'debug',
 		});
 	});
 
 	it('reports every missing variable at once', () => {
-		stubEnv({ HOST: undefined, PORT: undefined });
+		stubEnv({ HOST: undefined, LOG_LEVEL: undefined });
 
-		expect(() => loadConfig()).toThrow(/HOST.*PORT/v);
+		expect(() => loadConfig()).toThrow(/HOST.*LOG_LEVEL/v);
 	});
 
 	it('rejects a port that is not a whole number', () => {
@@ -44,8 +46,11 @@ describe('loadConfig', () => {
 		stubEnv({
 			PORT: '70000',
 			ALLOWED_HOSTNAMES: ' , ',
+			LOG_LEVEL: 'verbose',
 		});
 
-		expect(() => loadConfig()).toThrow(/PORT[\s\S]*ALLOWED_HOSTNAMES/v);
+		expect(() => loadConfig()).toThrow(
+			/PORT[\s\S]*ALLOWED_HOSTNAMES[\s\S]*LOG_LEVEL/v,
+		);
 	});
 });

@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { performance } from 'node:perf_hooks';
 import {
 	hostHeaderValidation,
 	originValidation,
@@ -8,6 +9,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { z } from 'zod';
 import type { Config } from './config.ts';
+import type { Logger } from './logger.ts';
 import type { Server } from 'node:http';
 
 const SERVER_NAME = 'pdc-mcp';
@@ -45,14 +47,35 @@ const createMcpServer = (): McpServer => {
 
 interface ServerDependencies {
 	config: Config;
+	logger: Logger;
 }
 
-const createHttpServer = ({ config }: ServerDependencies): Server => {
-	const handleMcpRequest = toNodeHandler(createMcpHandler(createMcpServer));
+const createHttpServer = ({ config, logger }: ServerDependencies): Server => {
+	const handleMcpRequest = toNodeHandler(
+		createMcpHandler(createMcpServer, {
+			logger,
+			onerror: (error) => {
+				logger.error({ err: error }, 'MCP request error');
+			},
+		}),
+	);
 	const validateHost = hostHeaderValidation(config.allowedHostnames);
 	const validateOrigin = originValidation(config.allowedHostnames);
 
 	return createServer((req, res) => {
+		const startedAt = performance.now();
+		res.on('finish', () => {
+			logger.info(
+				{
+					method: req.method,
+					url: req.url,
+					status: res.statusCode,
+					durationMs: performance.now() - startedAt,
+				},
+				'HTTP request',
+			);
+		});
+
 		const { pathname } = new URL(req.url ?? '/', 'http://localhost');
 		if (pathname !== MCP_PATH) {
 			res.writeHead(HTTP_STATUS.CLIENT_ERROR.NOT_FOUND).end();
