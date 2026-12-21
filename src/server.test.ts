@@ -156,6 +156,30 @@ describe.each(['auto', 'legacy'] as const)(
 				'X-Request-Id': 'test-correlation',
 			});
 		});
+
+		it('turns API failures into tool errors', async () => {
+			const fakePdc = vi
+				.fn<typeof fetch>()
+				.mockResolvedValue(
+					new Response(null, { status: HTTP_STATUS.CLIENT_ERROR.FORBIDDEN }),
+				);
+			const client = await connect(await startServer({ fakePdc }), mode);
+
+			const result = await client.callTool({
+				name: 'pdc_list_base_fields',
+				arguments: {},
+			});
+
+			expect(result).toMatchObject({
+				isError: true,
+				content: [
+					{
+						type: 'text',
+						text: 'You do not have access to the requested PDC data.',
+					},
+				],
+			});
+		});
 	},
 );
 
