@@ -21,7 +21,7 @@ the user may see and change.
 
 ```sh
 npm ci
-npm run build
-npm test
-npm run lint
+npm start              # serves MCP at http://127.0.0.1:3002/mcp
 ```
+
+Run `npm test` and `npm run lint` before opening a pull request.

@@ -25,6 +25,13 @@ that cut across modules.
    with a fixed shape, so growth does not require restructuring. See
    [Adding a module](ADDING_A_MODULE.md).
 
+## How a request is handled
+
+The server speaks Streamable HTTP at `/mcp` and keeps no sessions. Each
+request gets a fresh MCP server from one factory, which serves both
+2026-07-28 and 2025-era clients. Requests for a host or origin the server
+does not answer for are rejected.
+
 ## Responsibilities
 
 The PDC service decides:
