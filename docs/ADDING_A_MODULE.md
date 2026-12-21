@@ -54,6 +54,7 @@ src/
   core/
     defineTool.ts      # tool registration, result formatting, error handling
     pagination.ts      # cursor and limit inputs, nextCursor and total outputs
+    responseShaping.ts # summary and full detail
     toolResults.ts     # success and error results
     registerModules.ts
   modules/

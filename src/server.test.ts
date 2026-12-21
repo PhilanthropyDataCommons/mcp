@@ -132,7 +132,7 @@ describe.each(['auto', 'legacy'] as const)('MCP server (%s client)', (mode) => {
 describe.each(['auto', 'legacy'] as const)(
 	'Base fields tool (%s client)',
 	(mode) => {
-		it('returns a page of base fields, without forbidden ones', async () => {
+		it('returns a summary page of base fields, without forbidden ones', async () => {
 			const fakePdc = vi.fn<typeof fetch>().mockResolvedValue(
 				Response.json({
 					entries: [baseField('a'), baseField('b', 'forbidden')],
@@ -147,9 +147,21 @@ describe.each(['auto', 'legacy'] as const)(
 			});
 
 			expect(result.structuredContent).toMatchObject({
-				baseFields: [baseField('a')],
 				total: 30,
+				baseFields: [
+					{
+						shortCode: 'a',
+						label: 'Label a',
+						description: 'Description a',
+						dataType: 'string',
+						category: 'organization',
+						sensitivityClassification: 'public',
+					},
+				],
 			});
+			expect(result.structuredContent).not.toHaveProperty(
+				'baseFields.0.createdAt',
+			);
 			expect(result.structuredContent).toHaveProperty(
 				'nextCursor',
 				expect.any(String),
@@ -160,6 +172,25 @@ describe.each(['auto', 'legacy'] as const)(
 			);
 			expect(init?.headers).toMatchObject({
 				'X-Request-Id': 'test-correlation',
+			});
+		});
+
+		it('returns full records on request', async () => {
+			const fakePdc = vi
+				.fn<typeof fetch>()
+				.mockResolvedValue(
+					Response.json({ entries: [baseField('a')], total: 1 }),
+				);
+			const client = await connect(await startServer({ fakePdc }), mode);
+
+			const result = await client.callTool({
+				name: 'pdc_list_base_fields',
+				arguments: { detail: 'full' },
+			});
+
+			expect(result.structuredContent).toEqual({
+				total: 1,
+				baseFields: [baseField('a')],
 			});
 		});
 
