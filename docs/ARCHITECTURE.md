@@ -36,6 +36,9 @@ does not answer for are rejected.
 
 - The server writes structured JSON logs, one line per HTTP request with its
   method, path, status and duration.
+- Each request has a correlation ID. The server reuses the caller's
+  `X-Request-Id` header when it is safe to, otherwise it generates one. It
+  echoes the ID in the response and includes it in the request's log line.
 
 ## Responsibilities
 

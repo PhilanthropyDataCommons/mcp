@@ -8,6 +8,10 @@ import {
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { z } from 'zod';
+import {
+	CORRELATION_ID_HEADER,
+	resolveCorrelationId,
+} from './correlationId.ts';
 import type { Config } from './config.ts';
 import type { Logger } from './logger.ts';
 import type { Server } from 'node:http';
@@ -64,9 +68,14 @@ const createHttpServer = ({ config, logger }: ServerDependencies): Server => {
 
 	return createServer((req, res) => {
 		const startedAt = performance.now();
+		const correlationId = resolveCorrelationId(
+			req.headers[CORRELATION_ID_HEADER],
+		);
+		res.setHeader(CORRELATION_ID_HEADER, correlationId);
 		res.on('finish', () => {
 			logger.info(
 				{
+					correlationId,
 					method: req.method,
 					url: req.url,
 					status: res.statusCode,

@@ -88,4 +88,14 @@ describe('HTTP server', () => {
 
 		expect(response.status).toBe(HTTP_STATUS.CLIENT_ERROR.FORBIDDEN);
 	});
+
+	it('echoes the correlation ID', async () => {
+		const baseUrl = await startServer();
+
+		const response = await fetch(new URL('/other', baseUrl), {
+			headers: { 'X-Request-Id': 'abc' },
+		});
+
+		expect(response.headers.get('x-request-id')).toBe('abc');
+	});
 });
