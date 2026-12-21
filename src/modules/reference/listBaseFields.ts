@@ -1,6 +1,13 @@
 import { BaseField } from '@pdc/sdk';
 import { z } from 'zod';
 import { defineTool } from '../../core/defineTool.ts';
+import {
+	paginationInputSchema,
+	paginationOutputSchema,
+	toPageQuery,
+	toPageRequest,
+	toPaginationOutput,
+} from '../../core/pagination.ts';
 import type { BaseFieldBundle } from '@pdc/sdk';
 
 const baseFieldSchema = z
@@ -18,26 +25,29 @@ const listBaseFields = defineTool({
 	name: 'pdc_list_base_fields',
 	title: 'List PDC base fields',
 	description:
-		'List PDC base fields: the shared vocabulary PDC uses to describe data about changemakers and proposals.',
-	inputSchema: z.object({}),
-	outputSchema: z.object({
+		'List PDC base fields: the shared vocabulary PDC uses to describe data about changemakers and proposals. Returns one page at a time; pass nextCursor back as cursor for the next page.',
+	inputSchema: paginationInputSchema,
+	outputSchema: paginationOutputSchema.extend({
 		baseFields: z.array(baseFieldSchema),
-		total: z.number().int(),
 	}),
 	annotations: {
 		readOnlyHint: true,
 		idempotentHint: true,
 		openWorldHint: false,
 	},
-	handler: async (_input, { pdc }) => {
-		const bundle = await pdc.get<BaseFieldBundle>('/baseFields');
+	handler: async ({ cursor, limit }, { pdc }) => {
+		const pageRequest = toPageRequest({ cursor, limit });
+		const bundle = await pdc.get<BaseFieldBundle>(
+			'/baseFields',
+			toPageQuery(pageRequest),
+		);
 		return {
 			baseFields: bundle.entries.filter(
 				(baseField) =>
 					baseField.sensitivityClassification !==
 					BaseField.SensitivityClassificationEnum.Forbidden,
 			),
-			total: bundle.total,
+			...toPaginationOutput(pageRequest, bundle.total),
 		};
 	},
 });

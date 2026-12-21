@@ -53,6 +53,7 @@ src/
   pdc/                 # PDC API client and its errors
   core/
     defineTool.ts      # tool registration, result formatting, error handling
+    pagination.ts      # cursor and limit inputs, nextCursor and total outputs
     toolResults.ts     # success and error results
     registerModules.ts
   modules/

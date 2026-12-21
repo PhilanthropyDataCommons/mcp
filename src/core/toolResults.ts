@@ -2,6 +2,13 @@ import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { PdcApiError, PdcUnavailableError } from '../pdc/errors.ts';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 
+class ToolInputError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'ToolInputError';
+	}
+}
+
 const toolSuccess = <T extends Record<string, unknown>>(
 	structuredContent: T,
 ): { content: [{ type: 'text'; text: string }]; structuredContent: T } => ({
@@ -51,6 +58,9 @@ const describeApiError = (error: PdcApiError): string => {
 };
 
 const toToolErrorResult = (error: unknown): CallToolResult | undefined => {
+	if (error instanceof ToolInputError) {
+		return toolError(error.message);
+	}
 	if (error instanceof PdcApiError) {
 		return toolError(describeApiError(error));
 	}
@@ -60,4 +70,4 @@ const toToolErrorResult = (error: unknown): CallToolResult | undefined => {
 	return undefined;
 };
 
-export { toolSuccess, toToolErrorResult };
+export { ToolInputError, toolSuccess, toToolErrorResult };

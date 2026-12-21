@@ -132,26 +132,32 @@ describe.each(['auto', 'legacy'] as const)('MCP server (%s client)', (mode) => {
 describe.each(['auto', 'legacy'] as const)(
 	'Base fields tool (%s client)',
 	(mode) => {
-		it('returns base fields from the PDC API, without forbidden ones', async () => {
+		it('returns a page of base fields, without forbidden ones', async () => {
 			const fakePdc = vi.fn<typeof fetch>().mockResolvedValue(
 				Response.json({
 					entries: [baseField('a'), baseField('b', 'forbidden')],
-					total: 2,
+					total: 30,
 				}),
 			);
 			const client = await connect(await startServer({ fakePdc }), mode);
 
 			const result = await client.callTool({
 				name: 'pdc_list_base_fields',
-				arguments: {},
+				arguments: { limit: 10 },
 			});
 
-			expect(result.structuredContent).toEqual({
+			expect(result.structuredContent).toMatchObject({
 				baseFields: [baseField('a')],
-				total: 2,
+				total: 30,
 			});
+			expect(result.structuredContent).toHaveProperty(
+				'nextCursor',
+				expect.any(String),
+			);
 			const [url, init] = fakePdc.mock.calls[0] ?? [];
-			expect(url).toEqual(new URL('http://pdc.test/baseFields'));
+			expect(url).toEqual(
+				new URL('http://pdc.test/baseFields?_page=1&_count=10'),
+			);
 			expect(init?.headers).toMatchObject({
 				'X-Request-Id': 'test-correlation',
 			});

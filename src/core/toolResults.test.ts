@@ -1,7 +1,11 @@
 import { HTTP_STATUS } from '@pdc/http-status-codes';
 import { describe, expect, it } from 'vitest';
 import { PdcApiError, PdcUnavailableError } from '../pdc/errors.ts';
-import { toolSuccess, toToolErrorResult } from './toolResults.ts';
+import {
+	ToolInputError,
+	toolSuccess,
+	toToolErrorResult,
+} from './toolResults.ts';
 
 const textOf = (error: unknown): string | undefined => {
 	const content = toToolErrorResult(error)?.content[0];
@@ -32,6 +36,10 @@ describe('toToolErrorResult', () => {
 				},
 			],
 		});
+	});
+
+	it('passes input errors through unchanged', () => {
+		expect(textOf(new ToolInputError('Bad cursor'))).toBe('Bad cursor');
 	});
 
 	it('explains validation failures with the service message and details', () => {
