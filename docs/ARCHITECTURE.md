@@ -35,6 +35,9 @@ does not answer for are rejected.
 Each request's server registers the tools, resources and prompts of every
 module. See [Adding a module](ADDING_A_MODULE.md).
 
+Tools reach PDC only through its public HTTP API, never its database. Every
+API call carries the request's correlation ID as `X-Request-Id`.
+
 ## Observability
 
 - The server writes structured JSON logs, one line per HTTP request with its

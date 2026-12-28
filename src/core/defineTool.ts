@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks';
-import { toolSuccess } from './toolResults.ts';
+import { toolSuccess, toToolErrorResult } from './toolResults.ts';
 import type { Registrable, RequestContext } from '../modules/types.ts';
 import type {
 	CallToolResult,
@@ -36,8 +36,19 @@ const runTool = async <Input extends z.ZodObject, Output extends z.ZodObject>(
 		logger.info({ outcome: 'success', durationMs: durationMs() }, 'Tool call');
 		return toolSuccess(output);
 	} catch (error: unknown) {
-		logger.error({ err: error, durationMs: durationMs() }, 'Tool call failed');
-		throw error;
+		const errorResult = toToolErrorResult(error);
+		if (errorResult === undefined) {
+			logger.error(
+				{ err: error, durationMs: durationMs() },
+				'Tool call failed',
+			);
+			throw error;
+		}
+		logger.warn(
+			{ outcome: 'error', err: error, durationMs: durationMs() },
+			'Tool call',
+		);
+		return errorResult;
 	}
 };
 

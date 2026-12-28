@@ -14,6 +14,7 @@ import {
 	resolveCorrelationId,
 	runWithCorrelationId,
 } from './correlationId.ts';
+import { createPdcClient } from './pdc/client.ts';
 import type { Config } from './config.ts';
 import type { Logger } from './logger.ts';
 import type { PdcModule } from './modules/types.ts';
@@ -28,17 +29,24 @@ interface ServerDependencies {
 	config: Config;
 	logger: Logger;
 	modules: readonly PdcModule[];
+	fetch?: typeof fetch;
 }
 
 const createMcpServerFactory =
-	({ logger, modules }: ServerDependencies): McpServerFactory =>
+	({ config, logger, modules, fetch }: ServerDependencies): McpServerFactory =>
 	() => {
+		const correlationId = getCorrelationId();
 		const server = new McpServer({
 			name: SERVER_NAME,
 			version: SERVER_VERSION,
 		});
 		registerModules(server, modules, {
-			logger: logger.child({ correlationId: getCorrelationId() }),
+			pdc: createPdcClient({
+				baseUrl: config.pdcApiBaseUrl,
+				correlationId,
+				fetch,
+			}),
+			logger: logger.child({ correlationId }),
 		});
 		return server;
 	};

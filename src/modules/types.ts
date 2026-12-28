@@ -1,7 +1,9 @@
 import type { Logger } from '../logger.ts';
+import type { PdcClient } from '../pdc/client.ts';
 import type { McpServer } from '@modelcontextprotocol/server';
 
 interface RequestContext {
+	pdc: PdcClient;
 	logger: Logger;
 }
 

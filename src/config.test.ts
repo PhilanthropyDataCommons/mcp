@@ -10,6 +10,7 @@ const stubEnv = (values: Record<string, string | undefined>): void => {
 describe('loadConfig', () => {
 	beforeEach(() => {
 		stubEnv({
+			PDC_API_BASE_URL: 'https://api.example.org/v1',
 			HOST: '0.0.0.0',
 			PORT: '8080',
 			ALLOWED_HOSTNAMES: 'mcp.example.org, localhost ,',
@@ -25,6 +26,7 @@ describe('loadConfig', () => {
 		expect(loadConfig()).toEqual({
 			host: '0.0.0.0',
 			port: 8080,
+			pdcApiBaseUrl: new URL('https://api.example.org/v1'),
 			allowedHostnames: ['mcp.example.org', 'localhost'],
 			logLevel: 'debug',
 		});
@@ -44,13 +46,14 @@ describe('loadConfig', () => {
 
 	it('reports every invalid value at once', () => {
 		stubEnv({
+			PDC_API_BASE_URL: 'ftp://api.example.org',
 			PORT: '70000',
 			ALLOWED_HOSTNAMES: ' , ',
 			LOG_LEVEL: 'verbose',
 		});
 
 		expect(() => loadConfig()).toThrow(
-			/PORT[\s\S]*ALLOWED_HOSTNAMES[\s\S]*LOG_LEVEL/v,
+			/PDC_API_BASE_URL[\s\S]*PORT[\s\S]*ALLOWED_HOSTNAMES[\s\S]*LOG_LEVEL/v,
 		);
 	});
 });

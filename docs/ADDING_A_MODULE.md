@@ -50,15 +50,20 @@ src/
   server.ts            # HTTP server and per-request MCP server assembly
   correlationId.ts     # request correlation IDs
   logger.ts            # structured logging
+  pdc/                 # PDC API client and its errors
   core/
-    defineTool.ts      # tool registration, result formatting, call logging
-    toolResults.ts     # tool results
+    defineTool.ts      # tool registration, result formatting, error handling
+    pagination.ts      # cursor and limit inputs, nextCursor and total outputs
+    responseShaping.ts # summary and full detail
+    toolResults.ts     # success and error results
     registerModules.ts
   modules/
     index.ts           # the modules this server offers
     types.ts           # the module manifest
-    <domain>/          # one PDC domain, e.g. health
+    <domain>/          # one PDC domain, e.g. health or reference
 ```
+
+Modules call the API only through `pdc/`.
 
 ## The module manifest
 
@@ -83,8 +88,10 @@ const healthModule: PdcModule = {
   in descriptions and docs.
 
 Build each tool with `defineTool`. It takes zod input and output schemas and a
-handler that returns plain data, and it formats results and logs each call.
-`checkHealth` in `modules/health/` is a small working example.
+handler that returns plain data, and it formats results, turns PDC API errors
+into tool errors and logs each call. `checkHealth` in `modules/health/` is a
+small working example, and `listBaseFields` in `modules/reference/` shows a
+tool that calls the PDC API.
 
 ## Tool conventions
 
